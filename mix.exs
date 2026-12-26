@@ -39,6 +39,7 @@ defmodule ExMsgpax.MixProject do
       {:excoveralls, "~> 0.18.5", only: :test},
       {:ex_doc, "~> 0.40.1", only: :dev, runtime: false},
       {:mix_version, "~> 2.4", only: [:dev, :test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
     ]
   end
 

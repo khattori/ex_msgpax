@@ -46,3 +46,18 @@ jobs:
       run: mix deps.get
     - name: Run tests
       run: mix test
+
+  # Reports the result of all builds under a fixed name, so that it can be used
+  # as a required status check regardless of the versions in the matrix.
+  ci:
+
+    name: CI
+    needs: build
+    # Without this, the job is skipped when a build fails, and GitHub treats a
+    # skipped required check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Check the results of all builds
+      run: test "${{ needs.build.result }}" = "success"

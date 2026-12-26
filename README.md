@@ -2,9 +2,9 @@
 
 ExMsgpax provides extensions for Msgpax to support tuple, naive datetime, etc.
 
-## Extention Types
+## Extension Types
 
-ExMsgpax uses the Extention Types of MessagePack for data types which aare not supported by Msgpax.
+ExMsgpax uses the extension types of MessagePack for data types which are not supported by Msgpax.
 
 | Type | Code | Remarks |
 | ---- | ---- | ------- |
@@ -28,18 +28,16 @@ iex> ExMsgpax.unpack <<214, 4, 147, 1, 2, 3>>
 
 ## Installation
 
-If [available in Hex](https://hex.pm/docs/publish), the package can be installed
+The package is [available in Hex](https://hex.pm/packages/ex_msgpax) and can be installed
 by adding `ex_msgpax` to your list of dependencies in `mix.exs`:
 
 ```elixir
 def deps do
   [
-    {:ex_msgpax, "~> 0.1.0"}
+    {:ex_msgpax, "~> 0.3.0"}
   ]
 end
 ```
 
-Documentation can be generated with [ExDoc](https://github.com/elixir-lang/ex_doc)
-and published on [HexDocs](https://hexdocs.pm). Once published, the docs can
-be found at [https://hexdocs.pm/ex_msgpax](https://hexdocs.pm/ex_msgpax).
+The documentation can be found at [https://hexdocs.pm/ex_msgpax](https://hexdocs.pm/ex_msgpax).
 

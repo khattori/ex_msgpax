@@ -77,9 +77,19 @@ defmodule ExMsgpax do
   def unpack!(data), do: Msgpax.unpack!(data, ext: ExMsgpax.Unpacker)
 
   @doc """
+  Returns `true` if `data`, including all nested values, can be packed.
+
+  This actually packs the data. If you need the packed result as well,
+  call `pack/1` directly and check its return value.
+
+  Raises if a struct has invalid field values, as `pack/1` does.
+
   ## Examples
       iex> is_packable?(123)
       true
+
+      iex> is_packable?([fn -> :ok end])
+      false
 
       iex> is_packable?(%RuntimeError{})
       true
@@ -94,7 +104,6 @@ defmodule ExMsgpax do
       false
   """
   def is_packable?(data) do
-    not is_nil(Msgpax.Packer.impl_for(data))
-    or is_struct(data) and data.__struct__ != Stream
+    match?({:ok, _}, pack(data))
   end
 end

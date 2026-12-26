@@ -116,9 +116,17 @@ defmodule ExMsgpaxTest do
           %ExMsgpax.Struct{name: "test", data: value},
           [%{"key" => %URI{host: {value}}}]
         ] do
+      refute is_packable?(data)
       assert {:error, exception} = pack(data)
       assert check.(exception)
       assert_raise exception.__struct__, fn -> pack!(data) end
+    end
+  end
+
+  test "is_packable? returns true for nested packable data" do
+    for value <- [nil, :atom, "foo", 1.5, ~D[2020-02-09], {1, 2}, %URI{}, %RuntimeError{}],
+        data <- [value, [value], {value}, %{"key" => value}, %{value => "val"}, %URI{host: value}] do
+      assert is_packable?(data)
     end
   end
 

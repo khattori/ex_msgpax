@@ -49,6 +49,79 @@ defmodule ExMsgpaxTest do
     assert Exception.message(exc) == "TestError: test error message"
   end
 
+  test "unpack undefined exception packed with data" do
+    # packは常にdataとmessageの両方を出力する
+    for name <- [NoSuchError, "NoSuchError"] do
+      data = pack!(%{"name" => name, "data" => %{message: "boom"}, "message" => "boom"})
+      packed = pack!(Msgpax.Ext.new(Types.ext_type(:exception), data))
+      assert unpack(packed) == {:ok, %ExMsgpax.Exception{name: name, message: "boom"}}
+    end
+  end
+
+  test "unpack returns error for malformed extension data" do
+    no_data = pack!(%{"name" => URI})
+    bad_data = pack!(%{"name" => URI, "data" => 1})
+    bad_fields = pack!(%{"name" => URI, "data" => [1]})
+
+    for {type, data} <- [
+          atom: <<255>>,
+          atom: String.duplicate("a", 256),
+          naivedatetime: "invalid",
+          date: "2020-02-30",
+          time: "25:00:00",
+          tuple: pack!(1),
+          tuple: <<146, 1>>,
+          tuple: "",
+          struct: pack!(1),
+          struct: <<129>>,
+          struct: no_data,
+          struct: bad_data,
+          struct: bad_fields,
+          exception: pack!(1),
+          exception: <<129>>,
+          exception: no_data,
+          exception: bad_data,
+          exception: bad_fields
+        ] do
+      ext = Msgpax.Ext.new(Types.ext_type(type), data)
+
+      # トップレベルでも、入れ子になっていてもエラーを返す
+      for packed <- [pack!(ext), pack!([ext]), pack!({ext}), pack!(%URI{host: ext})] do
+        assert {:error, %Msgpax.UnpackError{reason: {:ext_unpack_failure, ExMsgpax.Unpacker, _}}} =
+                 unpack(packed)
+        assert_raise Msgpax.UnpackError, fn -> unpack!(packed) end
+      end
+    end
+  end
+
+  test "pack returns error for unpackable data" do
+    fun = fn -> :ok end
+    too_big = 0x1_0000_0000_0000_0000
+
+    for {value, check} <- [
+          {fun, &match?(%Protocol.UndefinedError{protocol: Msgpax.Packer, value: ^fun}, &1)},
+          {too_big, &match?(%Msgpax.PackError{reason: {:too_big, ^too_big}}, &1)},
+          {<<1::3>>, &match?(%Msgpax.PackError{reason: {:not_encodable, <<1::3>>}}, &1)},
+          {[1 | 2], &match?(%Msgpax.PackError{reason: {:not_encodable, [1 | 2]}}, &1)}
+        ],
+        # トップレベルでも、入れ子になっていてもエラーを返す
+        data <- [
+          value,
+          [value],
+          {value},
+          %{"key" => value},
+          %{value => "val"},
+          %URI{host: value},
+          %RuntimeError{message: value},
+          %ExMsgpax.Struct{name: "test", data: value},
+          [%{"key" => %URI{host: {value}}}]
+        ] do
+      assert {:error, exception} = pack(data)
+      assert check.(exception)
+      assert_raise exception.__struct__, fn -> pack!(data) end
+    end
+  end
+
   test "pack! raise exception" do
     assert_raise Protocol.UndefinedError, fn ->
       pack!(fn -> :ok end)

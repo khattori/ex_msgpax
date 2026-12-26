@@ -91,6 +91,9 @@ defmodule ExMsgpax do
   require ExMsgpax.Types
   import ExMsgpax.Types
 
+  @typedoc "An option for `unpack/2` and `unpack!/2`."
+  @type unpack_option :: {:existing_atoms_only, boolean}
+
   @doc """
   Packs `data` into a binary.
 
@@ -100,6 +103,7 @@ defmodule ExMsgpax do
       iex> pack("hello")
       {:ok, <<165, 104, 101, 108, 108, 111>>}
   """
+  @spec pack(term) :: {:ok, binary} | {:error, Msgpax.PackError.t() | Exception.t()}
   def pack(data) do
     ext_pack(data)
     |> Msgpax.pack(iodata: false)
@@ -121,6 +125,7 @@ defmodule ExMsgpax do
       iex> pack!(9999)
       <<205, 39, 15>>
   """
+  @spec pack!(term) :: binary
   def pack!(data) do
     case pack(data) do
       {:ok, packed} -> packed
@@ -177,6 +182,7 @@ defmodule ExMsgpax do
       iex> pack!({:ok, 1}) |> unpack(existing_atoms_only: true)
       {:ok, {:ok, 1}}
   """
+  @spec unpack(iodata, [unpack_option]) :: {:ok, term} | {:error, Msgpax.UnpackError.t()}
   def unpack(data, opts \\ []), do: Msgpax.unpack(data, ext: unpacker(opts))
 
   @doc """
@@ -186,6 +192,7 @@ defmodule ExMsgpax do
       iex> unpack!(<<195>>)
       true
   """
+  @spec unpack!(iodata, [unpack_option]) :: term
   def unpack!(data, opts \\ []), do: Msgpax.unpack!(data, ext: unpacker(opts))
 
   # オプション名の誤りで保護が無効にならないよう、未知のオプションは例外にする
@@ -223,6 +230,7 @@ defmodule ExMsgpax do
       iex> is_packable?(1..5 |> Stream.take(1))
       false
   """
+  @spec is_packable?(term) :: boolean
   def is_packable?(data) do
     match?({:ok, _}, pack(data))
   end

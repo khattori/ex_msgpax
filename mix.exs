@@ -17,6 +17,7 @@ defmodule ExMsgpax.MixProject do
       deps: deps(),
       test_coverage: [tool: ExCoveralls],
       package: package(),
+      docs: [main: "ExMsgpax"],
       versioning: versioning()
     ]
   end
@@ -48,7 +49,6 @@ defmodule ExMsgpax.MixProject do
       links: %{ "Github" => "https://github.com/khattori/ex_msgpax" }
     ]
   end
-
 
   defp versioning do
     [

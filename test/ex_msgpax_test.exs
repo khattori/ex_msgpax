@@ -130,6 +130,71 @@ defmodule ExMsgpaxTest do
     end
   end
 
+  describe "existing_atoms_only" do
+    # アトムを作らずに、アトムの拡張型データを作る
+    defp atom_ext(name), do: Msgpax.Ext.new(Types.ext_type(:atom), name)
+    defp unknown_name(), do: "unknown_atom_#{System.unique_integer([:positive])}"
+
+    defp named_ext(type, name) do
+      data = pack!(%{"name" => atom_ext(name), "data" => %{}, "message" => "boom"})
+      Msgpax.Ext.new(Types.ext_type(type), data)
+    end
+
+    defp atom_exists?(name) do
+      _ = String.to_existing_atom(name)
+      true
+    rescue
+      ArgumentError -> false
+    end
+
+    test "returns error for unknown atoms without creating them" do
+      builders = [
+        &atom_ext/1,
+        &[atom_ext(&1)],
+        &{atom_ext(&1)},
+        &%{atom_ext(&1) => 1},
+        &%{"key" => atom_ext(&1)},
+        &%URI{host: {atom_ext(&1)}},
+        &%RuntimeError{message: atom_ext(&1)},
+        &named_ext(:struct, &1),
+        &named_ext(:exception, &1),
+        &{[named_ext(:struct, &1)]}
+      ]
+
+      for build <- builders do
+        name = unknown_name()
+        packed = pack!(build.(name))
+
+        assert {:error, %Msgpax.UnpackError{}} = unpack(packed, existing_atoms_only: true)
+        assert_raise Msgpax.UnpackError, fn -> unpack!(packed, existing_atoms_only: true) end
+        refute atom_exists?(name)
+
+        # 既定では従来どおりアトムを作る
+        assert {:ok, _} = unpack(packed)
+        assert {:ok, _} = unpack(packed, existing_atoms_only: false)
+        assert atom_exists?(name)
+      end
+    end
+
+    test "unpacks data with existing atoms" do
+      for data <- [
+            :atom,
+            {1, [:a, %{b: nil}], true},
+            ~D[2020-02-09],
+            %URI{host: {:a}},
+            %RuntimeError{message: "boom"},
+            %ExMsgpax.Struct{name: Foo, data: %{"key" => :atom}}
+          ] do
+        assert unpack(pack!(data), existing_atoms_only: true) == {:ok, data}
+        assert unpack!(pack!(data), existing_atoms_only: true) == data
+      end
+    end
+
+    test "raises for unknown options" do
+      assert_raise ArgumentError, fn -> unpack(<<192>>, existing_atom_only: true) end
+    end
+  end
+
   test "pack! raise exception" do
     assert_raise Protocol.UndefinedError, fn ->
       pack!(fn -> :ok end)

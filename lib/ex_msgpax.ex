@@ -64,17 +64,45 @@ defmodule ExMsgpax do
   defp ext_pack(data), do: data
 
   @doc """
+  Unpacks `data`.
+
+  By default, atoms in `data` are created if they do not exist yet. Atoms are
+  never garbage collected, so untrusted input can exhaust the atom table and
+  crash the VM. Use `existing_atoms_only: true` for such input.
+
+  ## Options
+
+    * `:existing_atoms_only` - if `true`, returns an error when `data` contains
+      an atom that does not exist yet, including struct and exception names.
+      Names unknown to the receiver are therefore not restored as
+      `ExMsgpax.Struct` or `ExMsgpax.Exception`. Note that the atoms of a module
+      may not exist until the module is loaded. Defaults to `false`.
+
   ## Examples
       iex> unpack(<<192>>)
       {:ok, nil}
+
+      iex> pack!({:ok, 1}) |> unpack(existing_atoms_only: true)
+      {:ok, {:ok, 1}}
   """
-  def unpack(data), do: Msgpax.unpack(data, ext: ExMsgpax.Unpacker)
+  def unpack(data, opts \\ []), do: Msgpax.unpack(data, ext: unpacker(opts))
 
   @doc """
+  Works like `unpack/2`, but raises in case of errors.
+
+  ## Examples
       iex> unpack!(<<195>>)
       true
   """
-  def unpack!(data), do: Msgpax.unpack!(data, ext: ExMsgpax.Unpacker)
+  def unpack!(data, opts \\ []), do: Msgpax.unpack!(data, ext: unpacker(opts))
+
+  # オプション名の誤りで保護が無効にならないよう、未知のオプションは例外にする
+  defp unpacker(opts) do
+    case Keyword.validate!(opts, existing_atoms_only: false)[:existing_atoms_only] do
+      true -> ExMsgpax.Unpacker.ExistingAtoms
+      false -> ExMsgpax.Unpacker
+    end
+  end
 
   @doc """
   Returns `true` if `data`, including all nested values, can be packed.

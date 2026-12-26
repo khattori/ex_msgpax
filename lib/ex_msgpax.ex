@@ -82,6 +82,8 @@ defmodule ExMsgpax do
   This actually packs the data. If you need the packed result as well,
   call `pack/1` directly and check its return value.
 
+  Raises if a struct has invalid field values, as `pack/1` does.
+
   ## Examples
       iex> is_packable?(123)
       true

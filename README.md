@@ -34,7 +34,7 @@ by adding `ex_msgpax` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:ex_msgpax, "~> 0.3.0"}
+    {:ex_msgpax, "~> 0.4.0"}
   ]
 end
 ```

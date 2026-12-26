@@ -13,6 +13,15 @@ defmodule ExMsgpax do
   def pack(data) do
     ext_pack(data)
     |> Msgpax.pack(iodata: false)
+  rescue
+    # 入れ子のデータは内部で Msgpax.pack! されるため、その例外をエラーとして返す
+    exception in Msgpax.PackError ->
+      {:error, exception}
+    exception in Protocol.UndefinedError ->
+      case exception do
+        %{protocol: Msgpax.Packer} -> {:error, exception}
+        _ -> reraise exception, __STACKTRACE__
+      end
   end
 
   @doc """
@@ -41,7 +50,12 @@ defmodule ExMsgpax do
         Msgpax.Ext.new(ext_type(:struct), data)
     end
   end
-  defp ext_pack(data) when is_list(data), do: Enum.map(data, &ext_pack/1)
+  defp ext_pack(data) when is_list(data) do
+    if List.improper?(data) do
+      raise Msgpax.PackError, reason: {:not_encodable, data}
+    end
+    Enum.map(data, &ext_pack/1)
+  end
   defp ext_pack(data) when is_map(data), do: Map.new(data, fn {k, v} -> {ext_pack(k), ext_pack(v)} end)
   defp ext_pack(data) when is_tuple(data), do: data |> Tuple.to_list() |> Enum.map(&ext_pack/1) |> List.to_tuple()
   defp ext_pack(atom) when is_atom(atom) and not is_nil(atom) and not is_boolean(atom) do

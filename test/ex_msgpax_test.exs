@@ -94,6 +94,34 @@ defmodule ExMsgpaxTest do
     end
   end
 
+  test "pack returns error for unpackable data" do
+    fun = fn -> :ok end
+    too_big = 0x1_0000_0000_0000_0000
+
+    for {value, check} <- [
+          {fun, &match?(%Protocol.UndefinedError{protocol: Msgpax.Packer, value: ^fun}, &1)},
+          {too_big, &match?(%Msgpax.PackError{reason: {:too_big, ^too_big}}, &1)},
+          {<<1::3>>, &match?(%Msgpax.PackError{reason: {:not_encodable, <<1::3>>}}, &1)},
+          {[1 | 2], &match?(%Msgpax.PackError{reason: {:not_encodable, [1 | 2]}}, &1)}
+        ],
+        # トップレベルでも、入れ子になっていてもエラーを返す
+        data <- [
+          value,
+          [value],
+          {value},
+          %{"key" => value},
+          %{value => "val"},
+          %URI{host: value},
+          %RuntimeError{message: value},
+          %ExMsgpax.Struct{name: "test", data: value},
+          [%{"key" => %URI{host: {value}}}]
+        ] do
+      assert {:error, exception} = pack(data)
+      assert check.(exception)
+      assert_raise exception.__struct__, fn -> pack!(data) end
+    end
+  end
+
   test "pack! raise exception" do
     assert_raise Protocol.UndefinedError, fn ->
       pack!(fn -> :ok end)

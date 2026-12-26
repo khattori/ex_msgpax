@@ -49,6 +49,15 @@ defmodule ExMsgpaxTest do
     assert Exception.message(exc) == "TestError: test error message"
   end
 
+  test "unpack undefined exception packed with data" do
+    # packは常にdataとmessageの両方を出力する
+    for name <- [NoSuchError, "NoSuchError"] do
+      data = pack!(%{"name" => name, "data" => %{message: "boom"}, "message" => "boom"})
+      packed = pack!(Msgpax.Ext.new(Types.ext_type(:exception), data))
+      assert unpack(packed) == {:ok, %ExMsgpax.Exception{name: name, message: "boom"}}
+    end
+  end
+
   test "pack! raise exception" do
     assert_raise Protocol.UndefinedError, fn ->
       pack!(fn -> :ok end)

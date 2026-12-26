@@ -44,8 +44,13 @@ defmodule ExMsgpax.Unpacker do
     # 定義されていない例外の場合、Exceptionデータを返す
     #
     case Msgpax.unpack!(data, ext: ExMsgpax.Unpacker) do
-      %{"name" => name, "data" => data} ->
-        {:ok, struct(name, data)}
+      %{"name" => name, "data" => data} = payload when is_atom(name) ->
+        try do
+          {:ok, struct(name, data)}
+        rescue
+          UndefinedFunctionError ->
+            {:ok, %ExMsgpax.Exception{name: name, message: Map.get(payload, "message", "")}}
+        end
       %{"name" => name, "message" => message} ->
         {:ok, %ExMsgpax.Exception{name: name, message: message}}
     end

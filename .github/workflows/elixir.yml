@@ -17,16 +17,25 @@ permissions:
 jobs:
   build:
 
-    name: Build and test
+    name: Build and test (Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - elixir: '1.18.4' # Minimum supported version (see mix.exs)
+            otp: '27.3'
+          - elixir: '1.19.5'
+            otp: '28.4'
 
     steps:
     - uses: actions/checkout@v5
     - name: Set up Elixir
       uses: erlef/setup-beam@v1
       with:
-        elixir-version: '1.19.5' # [Required] Define the Elixir version
-        otp-version: '28.4'      # [Required] Define the Erlang/OTP version
+        elixir-version: ${{ matrix.elixir }} # [Required] Define the Elixir version
+        otp-version: ${{ matrix.otp }}       # [Required] Define the Erlang/OTP version
     - name: Restore dependencies cache
       uses: actions/cache@v5
       with:

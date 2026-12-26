@@ -47,17 +47,59 @@ jobs:
     - name: Run tests
       run: mix test
 
-  # Reports the result of all builds under a fixed name, so that it can be used
+  dialyzer:
+
+    name: Dialyzer
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v5
+    - name: Set up Elixir
+      id: beam
+      uses: erlef/setup-beam@v1
+      with:
+        elixir-version: '1.19.5'
+        otp-version: '28.4'
+    - name: Restore dependencies cache
+      uses: actions/cache@v5
+      with:
+        path: deps
+        key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
+        restore-keys: ${{ runner.os }}-mix-
+    - name: Install dependencies
+      run: mix deps.get
+    # Building the PLT takes over a minute, so it is cached. A PLT restored from
+    # another mix.lock is updated by Dialyxir.
+    - name: Restore PLT cache
+      id: plt
+      uses: actions/cache/restore@v5
+      with:
+        path: _build/dev/*.plt*
+        key: ${{ runner.os }}-plt-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('**/mix.lock') }}
+        restore-keys: ${{ runner.os }}-plt-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-
+    - name: Build PLT
+      run: mix dialyzer --plt
+    # Saved before running Dialyzer, so that the PLT is kept even if it fails.
+    - name: Save PLT cache
+      if: steps.plt.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: _build/dev/*.plt*
+        key: ${{ steps.plt.outputs.cache-primary-key }}
+    - name: Run Dialyzer
+      run: mix dialyzer --format github
+
+  # Reports the result of all jobs under a fixed name, so that it can be used
   # as a required status check regardless of the versions in the matrix.
   ci:
 
     name: CI
-    needs: build
-    # Without this, the job is skipped when a build fails, and GitHub treats a
+    needs: [build, dialyzer]
+    # Without this, the job is skipped when another job fails, and GitHub treats a
     # skipped required check as passed.
     if: always()
     runs-on: ubuntu-latest
 
     steps:
-    - name: Check the results of all builds
-      run: test "${{ needs.build.result }}" = "success"
+    - name: Check the results of all jobs
+      run: test "${{ needs.build.result }}" = "success" && test "${{ needs.dialyzer.result }}" = "success"

@@ -1,11 +1,11 @@
 ---
 name: release
-description: ex_msgpax の新しいバージョンをリリースする手順。バージョン番号の決定、README の更新、mix version によるコミットとタグ付け、プッシュ、Hex への公開を扱う。「リリースして」「バージョンを上げて」「0.4.0 を出したい」「Hex に公開」「タグを打って」といった依頼では必ずこのスキルを使う。
+description: ex_msgpax の新しいバージョンをリリースする手順。バージョン番号の決定、README の更新、mix version によるコミットとタグ付け、プッシュ、Hex への公開、GitHub Release の作成を扱う。「リリースして」「バージョンを上げて」「0.4.0 を出したい」「Hex に公開」「タグを打って」「リリースノートを書いて」といった依頼では必ずこのスキルを使う。
 ---
 
 # リリース
 
-公開した版は、1時間を過ぎると取り消しも上書きもできない。そのため確認を先に済ませ、プッシュと公開はそれぞれユーザーの了承を得てから行う。
+公開した版は、1時間を過ぎると取り消しも上書きもできない。そのため確認を先に済ませ、プッシュ、Hex への公開、GitHub Release の作成は、それぞれユーザーの了承を得てから行う。
 
 ## 1. 前提の確認
 
@@ -72,4 +72,21 @@ CI の成功を確認してから公開に進む。
 
 公開後に `mix hex.info ex_msgpax` で新しい版が出ていることを確認する。問題が見つかった場合、1時間以内なら `mix hex.publish --revert X.Y.Z` で取り消せる。これもユーザーの判断を仰ぐ。
 
-最後に、版、タグ、CIの結果、公開の状態を報告する。
+## 8. GitHub Release の作成
+
+Hex で新しい版を確認できてから作る。利用者が更新時に影響を知る場所になるので、互換性のない変更を最初に書く。
+
+```bash
+gh pr list --state merged --base main --limit 50 --json number,title,body,mergedAt
+gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file <ファイル>
+gh release view vX.Y.Z
+```
+
+- 前回のタグ以降にマージしたPRの Summary と Compatibility をもとに、英語で書く。
+- 次の見出しのうち、該当するものだけを使う: Breaking changes、Added、Fixed、Upgrading。
+- 互換性のない変更には、以前の挙動と今の挙動を両方書く。パック後の形式が変わったかどうかも、`git diff vA.B.C vX.Y.Z -- lib/` で確かめて書く。
+- 各項目にPRの番号(`#<番号>`)を付け、末尾に `https://github.com/khattori/ex_msgpax/compare/vA.B.C...vX.Y.Z` を載せる(`vA.B.C` は前回のタグ)。
+- CIやスキルの変更など、利用者に影響しないものは載せない。
+- `--verify-tag` は、タグがGitHubにないときに失敗させるため。付けないと、その場で新しいタグが作られ、保護設定により消せなくなる。
+
+最後に、版、タグ、CIの結果、Hex での公開の状態、GitHub Release のURLを報告する。

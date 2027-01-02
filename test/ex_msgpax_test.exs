@@ -94,6 +94,57 @@ defmodule ExMsgpaxTest do
     end
   end
 
+  describe "struct and exception data" do
+    # pack/1 は data にマップ以外を渡せないので、拡張型データを直接作る
+    defp ext_with_data(type, name, data) do
+      Msgpax.Ext.new(Types.ext_type(type), pack!(%{"name" => name, "data" => data, "message" => "boom"}))
+    end
+
+    test "returns error without enumerating data other than plain maps" do
+      for data <- [
+            # 列挙すると例外が発生する構造体
+            %Stream{enum: [1], funs: [1]},
+            %File.Stream{path: "no_such_file", modes: [], line_or_bytes: :line, raw: true, node: node()},
+            # 列挙すると空になるため、正しいデータと区別できなかったもの
+            %Stream{enum: [], funs: []},
+            MapSet.new(),
+            [],
+            [host: "example.com"]
+          ],
+          {type, name} <- [struct: URI, exception: RuntimeError],
+          opts <- [[], [existing_atoms_only: true]] do
+        ext = ext_with_data(type, name, data)
+
+        # トップレベルでも、入れ子になっていてもエラーを返す
+        for packed <- [pack!(ext), pack!([ext]), pack!({ext}), pack!(%{"key" => ext}), pack!(%URI{host: ext}), pack!(%RuntimeError{message: ext})] do
+          assert {:error, %Msgpax.UnpackError{reason: {:ext_unpack_failure, _, _}}} = unpack(packed, opts)
+          assert_raise Msgpax.UnpackError, fn -> unpack!(packed, opts) end
+        end
+      end
+    end
+
+    test "keeps fields that contain enumerable structs" do
+      for value <- [%Stream{enum: [1], funs: []}, MapSet.new([1]), 1..3] do
+        assert unpack(pack!(%URI{host: value})) == {:ok, %URI{host: value}}
+        assert unpack(pack!([%URI{host: {value}}])) == {:ok, [%URI{host: {value}}]}
+      end
+    end
+
+    test "restores undefined structs with any data" do
+      for name <- [NoSuchStruct, "name"], data <- [%{"a" => 1}, %{}, [1], 1] do
+        assert unpack(pack!(ext_with_data(:struct, name, data))) == {:ok, %ExMsgpax.Struct{name: name, data: data}}
+      end
+      for data <- [%{"a" => 1}, [1], 1] do
+        assert unpack(pack!(ext_with_data(:exception, NoSuchError, data))) == {:ok, %ExMsgpax.Exception{name: NoSuchError, message: "boom"}}
+      end
+    end
+
+    test "ignores unknown fields" do
+      data = %{"host" => "ignored", host: "example.com", no_such_field: 1}
+      assert unpack(pack!(ext_with_data(:struct, URI, data))) == {:ok, %URI{host: "example.com"}}
+    end
+  end
+
   test "pack returns error for unpackable data" do
     fun = fn -> :ok end
     too_big = 0x1_0000_0000_0000_0000

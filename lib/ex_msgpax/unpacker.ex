@@ -80,12 +80,15 @@ defmodule ExMsgpax.Unpacker do
   defp ok_or_error({:ok, _} = ok), do: ok
   defp ok_or_error({:error, _}), do: :error
 
+  #
+  # pack/1 は data を必ずマップにするので、マップ以外は不正なデータとして扱う
+  # (struct/2 に渡すと列挙されるため、渡す前に調べる)
+  #
   defp build_struct(name, data) do
-    {:ok, struct(name, data)}
+    template = struct(name)
+    if is_map(data) and not is_struct(data), do: {:ok, struct(template, data)}, else: :error
   rescue
     UndefinedFunctionError -> :undefined
-    # dataがフィールドの集まりでない場合
-    _ in [Protocol.UndefinedError, FunctionClauseError] -> :error
   end
 end
 
